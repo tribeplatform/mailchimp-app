@@ -5,6 +5,7 @@ import express from 'express';
 import { logger } from '@/utils/logger';
 import { Strategy as MailchimpStrategy } from 'passport-mailchimp';
 import MailchimpModel from '@/models/mailchimp.model';
+import { encryptConnectionSecrets } from '@/utils/connectionSecrets';
 import { verifyOAuthState } from '@/utils/oauthState';
 
 export const handleMailchimpAuthorization = async (req: express.Request, accessToken: string, refreshToken: string, profile, done) => {
@@ -16,16 +17,17 @@ export const handleMailchimpAuthorization = async (req: express.Request, accessT
     }
     const { networkId, memberId } = state;
     const { _json } = profile;
+    // The access token is stored encrypted.
     const mailchimp = await MailchimpModel.findOneAndReplace(
       { networkId },
-      {
+      encryptConnectionSecrets({
         name: _json.accountname,
         connectedBy: memberId,
         networkId,
         accessToken,
         dataCentre: _json.dc,
         apiEndpoint: _json.api_endpoint,
-      },
+      }),
       {
         upsert: true,
         returnDocument: 'after',

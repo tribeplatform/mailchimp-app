@@ -7,6 +7,7 @@ import { LiquidConvertor } from '@tribeplatform/slate-kit/convertors';
 import { CLIENT_ID, CLIENT_SECRET, GRAPHQL_URL, SERVER_URL } from '@/config';
 import auth from '@/utils/auth';
 import MailchimpModel from '@/models/mailchimp.model';
+import { decryptConnectionSecrets } from '@/utils/connectionSecrets';
 import MailchimpService from '@/services/mailchimp.services';
 import SegmentModel from '@/models/segments.model';
 import { Member, Space } from '@tribeplatform/gql-client/types';
@@ -284,7 +285,7 @@ class WebhookController {
       networkId,
       data: { object },
     } = input;
-    const mailchimpConnection: MailchimpConnection = await MailchimpModel.findOne({ networkId }).lean();
+    const mailchimpConnection: MailchimpConnection = decryptConnectionSecrets(await MailchimpModel.findOne({ networkId }).lean());
     if (!mailchimpConnection || !mailchimpConnection.audienceId) {
       return {
         type: input.type,
@@ -471,7 +472,7 @@ class WebhookController {
    * browser and its form values are posted back in interaction payloads.
    */
   private async getSettingsBlockVariables({ networkId, actorId, network }: { networkId: string; actorId: string; network: any }) {
-    const mailchimpConnection: MailchimpConnection = await MailchimpModel.findOne({ networkId }).lean();
+    const mailchimpConnection: MailchimpConnection = decryptConnectionSecrets(await MailchimpModel.findOne({ networkId }).lean());
     const variables = {
       settings: JSON.stringify({}),
       jwt: auth.sign({ networkId, memberId: actorId }),
