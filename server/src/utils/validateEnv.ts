@@ -9,6 +9,9 @@ const validateEnv = () => {
     SIGNING_SECRET: str(),
     MAILCHIMP_CLIENT_ID: str(),
     MAILCHIMP_CLIENT_SECRET: str(),
+    // Encrypts the stored Mailchimp access tokens. Optional: without it they stay in plain text.
+    ENCRYPTION_KEY: str({ default: '' }),
+    TOKEN_ENCRYPTION_ROLLBACK: str({ default: '', choices: ['true', 'false', ''] }),
   });
 };
 

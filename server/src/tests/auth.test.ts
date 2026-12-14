@@ -30,6 +30,7 @@ import AuthRoute from '@/routes/auth.route';
 import MailchimpModel from '@/models/mailchimp.model';
 import { sign } from '@/utils/auth';
 import { createOAuthState, verifyOAuthState } from '@/utils/oauthState';
+import { decryptTokenAtRest, isEncryptedSecret } from '@/utils/tokenCrypto';
 
 const findOneAndReplace = MailchimpModel.findOneAndReplace as jest.Mock;
 const profile = { _json: { accountname: 'Acme', dc: 'us1', api_endpoint: 'https://us1.api.mailchimp.com' } };
@@ -170,6 +171,23 @@ describe('GET /api/mailchimp/auth/callback', () => {
 });
 
 describe('Mailchimp strategy verify callback', () => {
+  it('stores the access token encrypted when a key is configured', async () => {
+    // Arrange
+    const env = { ...process.env };
+    process.env.ENCRYPTION_KEY = 'e'.repeat(64);
+    const state = createOAuthState({ networkId: 'net-1', memberId: 'mem-1' });
+
+    // Act
+    await callVerify(state);
+
+    // Assert
+    const saved = findOneAndReplace.mock.calls[findOneAndReplace.mock.calls.length - 1][1];
+    expect(isEncryptedSecret(saved.accessToken)).toBe(true);
+    expect(decryptTokenAtRest(saved.accessToken)).toBe('mc-access-token');
+    expect(saved).toMatchObject({ networkId: 'net-1', dataCentre: 'us1', apiEndpoint: 'https://us1.api.mailchimp.com' });
+    process.env = env;
+  });
+
   it('saves the connection for the network in a valid signed state', async () => {
     // Arrange
     const state = createOAuthState({ networkId: 'net-1', memberId: 'mem-1' });

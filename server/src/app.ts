@@ -14,6 +14,7 @@ import hpp from 'hpp';
 import morgan from 'morgan';
 import path from 'path';
 import passportMiddleware from '@middlewares/passport.middleware';
+import { migrateStoredCredentials } from '@/services/credentialMigration.services';
 
 const mongooseLogger = createLogger('Mongoose')
 
@@ -56,6 +57,8 @@ class App {
     if (dbConnection) {
       try {
         await connect(dbConnection.url, dbConnection.options);
+        // Not awaited: the app serves requests meanwhile, because reads accept both forms.
+        migrateStoredCredentials().catch(err => logger.error(`Credential migration stopped: ${err?.message ?? err}`));
       } catch (error) {
         logger.error(error);
       }

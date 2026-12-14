@@ -32,6 +32,7 @@ import MailchimpModel from '@/models/mailchimp.model';
 import SegmentModel from '@/models/segments.model';
 import WebhookController from '@controllers/webhook.controller';
 import { clearTribeClientCache } from '@/utils/tribe_client';
+import { encryptTokenAtRest } from '@/utils/tokenCrypto';
 
 const connection = {
   networkId: 'net1',
@@ -193,5 +194,28 @@ describe('Bettermode API calls', () => {
 
     // Assert
     expect(mockGetTribeClient).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('stored access token', () => {
+  it('calls Mailchimp with the plain token when it is stored encrypted', async () => {
+    // Arrange
+    const env = { ...process.env };
+    process.env.ENCRYPTION_KEY = 'e'.repeat(64);
+    const stored = encryptTokenAtRest('mc-token');
+    (MailchimpModel.findOne as jest.Mock).mockReturnValue({ lean: () => Promise.resolve({ ...connection, accessToken: stored }) });
+    (axios.request as jest.Mock).mockResolvedValueOnce({ data: { id: 'x' } }).mockResolvedValueOnce({ data: {} });
+
+    // Act
+    await callIndex({
+      type: 'SUBSCRIPTION',
+      networkId: 'net1',
+      data: { name: 'member.updated', object: { id: 'm1', name: 'Ada', email: 'ada@example.com' } },
+    });
+    process.env = env;
+
+    // Assert
+    expect(stored).not.toContain('mc-token');
+    expect((axios.request as jest.Mock).mock.calls[0][0].headers.Authorization).toBe('Bearer mc-token');
   });
 });
